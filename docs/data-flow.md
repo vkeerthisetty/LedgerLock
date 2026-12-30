@@ -1,11 +1,12 @@
-
 # LedgerLock – Data Flow
 
 ## 1. Purpose
 
-This document describes how audit-event data is intended to move through LedgerLock, from submission to storage and integrity verification.
+This document describes the movement of audit-event data through LedgerLock and distinguishes the current local implementation from the intended cloud architecture.
 
-LedgerLock is designed to create a tamper-evident audit trail using canonical records, SHA-256 hashing, hash chaining and trusted signed checkpoints.
+LedgerLock is designed to create a tamper-evident audit trail using canonical records, SHA-256 hashing, hash chaining and independently protected signed checkpoints.
+
+The default ledger, isolated guided demo and local Floci runtime have distinct storage lifetimes.
 
 ## 2. System Components
 
@@ -21,50 +22,139 @@ The intended system consists of:
 8. Verification Component – checks record and checkpoint integrity.
 9. Security Logger – records relevant security events without exposing secrets.
 
-## 3. Audit Event Submission
+The guided demo uses an isolated FastAPI session with a disposable copy and unsigned reference. Admin edits preserve stored hashes. The browser simulation uses a separate local copy.
+
+The complete cloud architecture remains a target design.
+
+## 3. Deployment and Environment Boundaries
+
+### 3.1 Local Development
+
+The repository supports local execution using:
+
+`uvicorn app.main:app --reload`
+
+The application defaults to:
+
+`LEDGERLOCK_API_MODE=mock`
+
+The dashboard uses the API mode setting to select its frontend behaviour.
+
+Two distinct behaviours must be understood:
+
+- Browser mock mode uses disposable browser-side synthetic data and hashing.
+- API-backed mode communicates with FastAPI endpoints.
+
+The FastAPI application currently creates an in-memory `AuditLedger`. It does not use Firestore for its active ledger storage.
+
+The API-backed routes include:
+
+- `GET /api/health`
+- `POST /api/events`
+- `GET /api/ledger`
+- `POST /api/verify`
+- `POST /api/checkpoints`
+
+The checkpoint endpoint currently uses local HMAC-SHA256 rather than Cloud KMS.
+
+The `LEDGERLOCK_API_MODE=live` setting selects API-backed frontend behaviour. It does not enable live cloud integrations.
+
+`USE_CLOUD_SERVICES=false` is configured in the supplied Render configuration. The existence of cloud adapters does not establish that they are active.
+
+### 3.2 Floci Verification
+
+Floci is identified in the project integration context as a verification environment or process.
+
+Its exact deployment model, execution mechanism and relationship to Render have not yet been confirmed.
+
+Therefore:
+
+- Floci verification results must be associated with the exact source revision tested.
+- Verification evidence must identify the test command, result and environment where available.
+- Floci must not automatically be described as the production deployment.
+- A successful verification result must not be interpreted as proof of untested cloud integrations.
+
+The Floci workflow requires confirmation from the project integration owner.
+
+### 3.3 Render Deployment
+
+The repository contains a `render.yaml` configuration.
+
+The configuration specifies:
+
+- Python runtime.
+- `uvicorn app.main:app` as the start command.
+- `/api/health` as the health-check path.
+- `LEDGERLOCK_API_MODE=live`.
+- `USE_CLOUD_SERVICES=false`.
+- A configured deployment branch of `main`.
+
+In this configuration, `live` refers to API-backed frontend behaviour, not live Firestore, Cloud KMS or Cloud Logging integration.
+
+The actual deployed source revision, deployment health and runtime behaviour must be independently verified.
+
+The existence of `render.yaml` does not establish that a particular revision is currently deployed or that cloud services are operational.
+
+### 3.4 Cloud Run Deployment
+
+The repository contains a Cloud Run deployment script.
+
+The script configures a Cloud Run service account and proposes IAM permissions for Firestore, Cloud KMS and Cloud Logging before deployment.
+
+However, the script does not establish complete cloud readiness. Firestore provisioning, KMS key configuration, API enablement, runtime environment configuration and application adapter wiring require further work and verification.
+
+The configured Cloud Run deployment uses `--no-allow-unauthenticated`. The frontend and API authentication design must account for this restriction.
+
+Cloud Run must remain labelled prepared or unverified until a successful deployment and integration evidence are available.
+
+## 4. Audit Event Submission
 
 A user submits an audit event through the frontend.
 
-The event contains the following fields:
+The intended event fields are:
 
-- event_type
-- actor_id
-- action
-- resource_id
-- outcome
+- `event_type`
+- `actor_id`
+- `action`
+- `resource_id`
+- `outcome`
 
-Only synthetic identities and test data should be used during demonstrations and testing.
+Only synthetic identities and test data are permitted during demonstrations and testing.
 
-The frontend sends the request to the backend API using HTTP.
+The browser communicates with the backend API when API-backed mode is selected. It must never access Firestore or Cloud KMS directly.
 
-## 4. Backend Validation
+Browser mock mode is a separate demonstration path and does not establish backend ledger persistence or cloud integration.
 
-The backend receives the event and validates the submitted fields.
+## 5. Backend Validation
 
-It checks that:
+The FastAPI backend receives the event and validates the submitted fields.
 
-- Required fields are present.
-- Field values follow the expected format.
-- Input lengths and types are within allowed limits.
-- Invalid or unexpected input is rejected safely.
+The current event input model uses constrained event types and outcomes, validates relevant string fields and rejects unexpected extra fields.
 
-The server is responsible for assigning authoritative metadata, including:
+The backend generates authoritative metadata, including:
 
 - Record ID
 - Timestamp
 - Sequence number
+- Request ID
 - Previous hash
 - Current hash
 
-The browser must not be trusted to generate authoritative ledger metadata.
+The sequence number and hash are generated by the backend's current in-memory ledger implementation.
 
-## 5. Canonical Record Creation
+Important limitation: the current sequence allocation is process-local. It is not a concurrency-safe distributed sequence allocator for multiple application instances.
 
-After validation, the backend converts the event into a deterministic representation.
+Authentication and authorization must be reviewed separately. The existence of an API route or an administrative token check does not establish complete role-based access control across all operations.
 
-Canonicalization ensures that equivalent records are represented consistently before hashing.
+## 6. Canonical Record Creation
 
-The implementation must define:
+The backend converts the event into a deterministic representation before hashing.
+
+The current ledger implementation uses canonical JSON serialization with sorted keys and compact separators for hash calculation.
+
+Canonicalization ensures consistent representation of the data being hashed.
+
+The implementation and API contract should remain aligned on:
 
 - Field ordering
 - Timestamp format
@@ -72,9 +162,9 @@ The implementation must define:
 - Number representation
 - Handling of missing and optional fields
 
-The exact canonicalization rules must be agreed upon by the backend team.
+Changes to canonical serialization must be tested because they can affect existing record hashes and verification results.
 
-## 6. Hash Generation and Chaining
+## 7. Hash Generation and Chaining
 
 The backend calculates a SHA-256 hash for each canonical record.
 
@@ -82,99 +172,173 @@ Each record is linked to the previous record through its previous-hash field.
 
 Conceptually:
 
-Current Hash = SHA-256(Canonical Record Data Including Previous Hash)
+`Current Hash = SHA-256(Canonical Record Data Including Previous Hash)`
 
 The first record uses a defined initial previous-hash value.
 
-This creates a chain in which changing an earlier record causes subsequent hash relationships to fail verification.
+The current `AuditLedger` implementation verifies sequence ordering, previous-hash relationships and recalculated hashes.
 
-## 7. Record Storage
+Hash chaining alone does not prevent an attacker with sufficient storage access from rewriting an entire chain and recalculating its hashes.
 
-The generated record is passed to the configured storage adapter.
+A separately protected checkpoint is required to provide a trusted reference to a previously established chain state.
+
+## 8. Record Storage
+
+The current FastAPI runtime uses an in-memory `AuditLedger`.
+
+Consequences include:
+
+- Records are lost when the application process restarts.
+- The current sequence allocation is process-local.
+- Multiple instances do not share a common authoritative sequence allocator.
+- The current runtime does not establish durable Firestore persistence.
+
+FastAPI uses the Firestore adapter when cloud services are enabled for local Floci.
+
+The adapter uses transactions. Repeat concurrent writes against the final revision before claiming concurrency coverage.
 
 The intended cloud implementation uses Google Cloud Firestore.
 
-A local or mock storage adapter may be used during development.
+Local evidence covers API restart persistence. Emulator restart recovery and real IAM require separate evidence.
 
-Records must be retrieved in ascending sequence order.
-
-Storage access must be controlled by backend authorization and appropriate cloud permissions.
-
-## 8. Trusted Checkpoint
+## 9. Trusted Checkpoint
 
 A checkpoint records a trusted state of the ledger.
 
-It should include sufficient information to identify the checkpointed chain state, such as:
+It should identify the checkpointed chain state through information such as:
 
 - Latest sequence number
 - Chain-head hash
 - Checkpoint metadata
 - Signing key version or identifier
 
-The exact checkpoint format must be agreed upon by the backend and cloud teams.
+The current API checkpoint implementation uses HMAC-SHA256 with a configured local secret.
 
-The intended cloud implementation uses Google Cloud KMS for signing operations.
+This local checkpoint mechanism is not Cloud KMS evidence.
 
-Private signing keys must never be exposed to the browser or committed to the repository.
+Cloud mode signs checkpoints through the KMS adapter in Floci.
 
-## 9. Verification Process
+The intended cloud implementation must:
 
-The verification component checks:
+- Restrict checkpoint creation to authorized operations.
+- Use Cloud KMS for signing.
+- Keep private signing keys non-exportable.
+- Retrieve the appropriate public key for verification.
+- Protect signing and verification permissions.
+- Maintain a verifiable relationship between checkpoint metadata and the stored chain state.
+
+The private signing key must never be exposed to the browser, included in records or committed to the repository.
+
+## 10. Verification Process
+
+The current API supports hash-chain verification using the in-memory ledger.
+
+The intended complete cloud verification process should check:
 
 1. Record sequence integrity.
 2. Previous-hash relationships.
 3. Recalculated record hashes.
 4. The latest chain state against the trusted checkpoint.
-5. Checkpoint signature validity.
+5. Checkpoint signature validity using the appropriate verification key.
 
-A modified, deleted or reordered record should cause verification to report an integrity failure when that change affects the verified chain or checkpointed state.
+The current local HMAC checkpoint can be verified when its configured secret is available.
 
-The verification process must not claim to prove that an event was truthful when it was originally created.
+Local Floci tests exercise public-key verification through FastAPI.
 
-## 10. Verification Result
+A modified, deleted or reordered record should cause verification to report an integrity failure when the change affects the verified chain or checkpointed state.
+
+The verification process does not prove that an event was truthful when it was originally created.
+
+## 11. Verification Result
 
 The backend returns a verification result to the frontend.
 
-The result should communicate:
+The result communicates:
 
-- Whether verification passed.
+- Whether hash-chain verification passed.
 - Number of records checked.
 - Failed sequence number, if applicable.
 - Checkpoint verification status.
 - A safe explanatory message.
 
+The current API distinguishes hash-chain verification from checkpoint verification.
+
+A successful local HMAC checkpoint verification must not be described as successful Cloud KMS verification.
+
 Sensitive data, private keys, credentials and internal stack traces must not be exposed.
 
-## 11. Trust Boundaries
+## 12. Trust Boundaries
 
-The main trust boundaries are:
-
-### 11.1 Frontend to Backend
+### 12.1 Browser to Backend
 
 All browser input is untrusted and must be validated by the backend.
 
-### 11.2 Backend to Storage
+The browser must not access Firestore or Cloud KMS directly.
+
+The backend must enforce authentication and authorization before protected operations are performed.
+
+### 12.2 Backend to Storage
 
 Only authorized backend operations should access ledger storage.
 
-### 11.3 Backend to Signing Service
+The cloud implementation must use appropriately restricted Firestore permissions and concurrency-safe record creation.
+
+### 12.3 Backend to Signing Service
 
 Signing operations must be restricted to authorized backend identities.
 
-### 11.4 Backend to Logging
+Cloud KMS must protect non-exportable private signing keys. The backend must not receive private key material.
 
-Logs must avoid credentials, private keys, tokens and unnecessary sensitive information.
+### 12.4 Backend to Logging
 
-## 12. Implementation Status and Limitations
+The current application uses local sanitized Python security logging.
 
-The repository currently provides a frontend foundation with an explicitly labelled mock mode.
+Cloud mode sends allowlisted metadata to Floci Logging.
 
-Mock mode is intended for reviewing frontend behaviour and is not evidence of cryptographic verification or cloud integration.
+Logs must use allowlisted and sanitized fields. Credentials, private keys, tokens and unnecessary complete event payloads must not be logged.
 
-The actual implementation of record hashing, persistent storage, checkpoint signing and verification must be confirmed through source-code review, integration tests and recorded evidence.
+### 12.5 Deployment Boundaries
 
-## 13. Conclusion
+Local development, Floci verification, Render deployment and Cloud Run deployment must be treated as separate environments or processes.
 
-LedgerLock is designed to provide tamper evidence for stored audit records by combining deterministic record creation, SHA-256 hash chaining and independently protected signed checkpoints.
+Evidence from one environment must not automatically be used to claim functionality in another.
 
-Its security depends on correct implementation, access control, key protection, checkpoint management and verification.
+## 13. Implementation Status and Limitations
+
+The repository currently provides a dashboard, browser mock mode and an API-backed FastAPI implementation.
+
+The current FastAPI application includes:
+
+- `GET /api/health`
+- `POST /api/events`
+- `GET /api/ledger`
+- `POST /api/verify`
+- `POST /api/checkpoints`
+
+The active ledger implementation uses an in-memory `AuditLedger` and server-generated sequence numbers and SHA-256 hashes.
+
+The checkpoint endpoint uses local HMAC-SHA256.
+
+The Floci integration and runtime tests exercise Firestore, KMS and Logging locally.
+
+The `LEDGERLOCK_API_MODE` setting selects frontend mock or API-backed behaviour. It does not independently activate cloud integrations.
+
+The Render configuration specifies API-backed frontend behaviour while setting `USE_CLOUD_SERVICES=false`.
+
+Cloud Run deployment configuration exists, but complete cloud provisioning, runtime integration and deployment verification remain outstanding.
+
+Run scripts/run_floci_integration.ps1 with Docker for local Floci verification.
+
+All implementation and deployment claims must be supported by evidence for the exact source revision and environment being assessed.
+
+## 14. Conclusion
+
+LedgerLock is designed to provide tamper evidence for stored audit records by combining deterministic record creation, server-generated sequence numbers, SHA-256 hash chaining and independently protected signed checkpoints.
+
+Render defaults to process memory and local HMAC. Floci provides local integration evidence only.
+
+The browser must never directly access Firestore or Cloud KMS. The backend remains the authoritative control point for validation, record creation, storage access, checkpoint operations and verification.
+
+Only synthetic records are permitted in demonstrations and test evidence.
+
+Deployment and verification claims must always match the evidence collected for the corresponding environment.
