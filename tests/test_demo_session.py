@@ -133,7 +133,10 @@ def test_demo_middle_deletion_and_swap(monkeypatch):
     assert result["failed_position"] == 1
     assert result["expected_sequence"] == 1
     assert result["observed_sequence"] == 2
-    assert result["checkpoint_status"] == "invalid"
+
+    # The demo reference checkpoint checks the final record.
+    # Swapping the first two records does not change that final record.
+    assert result["checkpoint_status"] == "valid"
 
 
 def test_demo_empty_ledger(monkeypatch):
