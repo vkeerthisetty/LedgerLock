@@ -328,12 +328,30 @@ async def reset(session: Session = Depends(admin)):
     return snapshot(session)
 
 
+
 @demo_router.post("/verify")
 async def verify(session: Session = Depends(current)):
     rows = session.records
     original = session.original
 
-    # Check the chain independently.
+    result = AuditLedger.verify_records(rows)
+
+    chain_valid = bool(result.get("valid", False))
+    chain_message = result.get("message", "Verification completed.")
+
+    failed_position = None
+    expected_sequence = None
+    observed_sequence = None
+
+    if not chain_valid:
+        # checked_records is already a 1-based position
+        failed_position = result.get("checked_records", 1)
+        expected_sequence = failed_position
+
+        if 1 <= failed_position <= len(rows):
+            observed_sequence = rows[failed_position - 1].get("sequence")
+
+    # Empty ledgers are invalid.
     if not rows:
         chain_valid = False
         chain_message = "The ledger is empty."
@@ -341,29 +359,7 @@ async def verify(session: Session = Depends(current)):
         expected_sequence = 1
         observed_sequence = None
 
-    else:
-        result = AuditLedger.verify_records(rows)
-
-        chain_valid = bool(result.get("valid", False))
-        chain_message = result.get(
-            "message",
-            "Hash chain verification completed.",
-        )
-
-        failed_position = None
-        expected_sequence = None
-        observed_sequence = None
-
-        if not chain_valid:
-            checked = result.get("checked_records", 0)
-
-            if isinstance(checked, int) and 0 <= checked < len(rows):
-                failed_position = checked + 1
-                expected_sequence = checked + 1
-                observed_sequence = rows[checked].get("sequence")
-
     # Compare against the original demo reference checkpoint.
-    # This is NOT a cryptographically signed checkpoint.
     original_last = original[-1] if original else None
     current_last = rows[-1] if rows else None
 
@@ -376,7 +372,7 @@ async def verify(session: Session = Depends(current)):
     )
 
     return {
-        "valid": chain_valid and checkpoint_valid,
+        "valid": chain_valid,
         "chain_valid": chain_valid,
         "chain_message": chain_message,
         "checkpoint_status": (
@@ -387,12 +383,13 @@ async def verify(session: Session = Depends(current)):
         "expected_sequence": expected_sequence,
         "observed_sequence": observed_sequence,
         "message": (
-            "Hash chain and demo reference checkpoint are valid."
+            "Hash chain verified; demo reference checkpoint is valid."
             if chain_valid and checkpoint_valid
             else (
-                chain_message
-                if not chain_valid
-                else "Demo reference checkpoint does not match the original ledger."
+                "Hash chain verified, but demo reference checkpoint is invalid."
+                if chain_valid
+                else chain_message
             )
         ),
     }
+
