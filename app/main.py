@@ -189,4 +189,6 @@ async def health() -> dict[str, str]:
         "status": "ok",
         "service": "ledgerlock-api",
         "environment": APP_ENV,
+        "storage_mode": app.state.storage.mode,
+        "signing_mode": app.state.signer.mode,
     }
