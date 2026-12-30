@@ -4,6 +4,18 @@
 
 This runbook provides a reproducible 7-10 minute demonstration using synthetic data. It presents verified local, Render and Floci behavior and labels all remaining limitations accurately.
 
+## Opening walkthrough (90 seconds)
+
+On Windows with the project virtual environment installed, run Start-LedgerLock.cmd. Enter your temporary demo password at the hidden prompt. Open http://127.0.0.1:18764/ and keep the server window open. The FastAPI demo uses a single worker and expires after 30 minutes. For hosted use configure LEDGERLOCK_DEMO_PASSWORD privately on the server.
+
+1. Select Start guided demo, then Verify. Expand two rows to compare the hashes.
+2. Choose Sign in to edit on #3. Explain that a visitor can verify and needs admin access to edit. Enter admin and your temporary password.
+3. Change 500 to 5000, save and verify. The stored hash no longer matches the content. The original ending can still match because the stored final hash is intact.
+4. Reset, edit #5 and select Delete. Verify the four remaining records. The original in-memory reference catches the missing ending. This reference is unsigned.
+5. Reset, verify and log out. Continue with the separate protected checkpoint demonstration.
+
+For a seven-minute rehearsal, allow 90 seconds for this walkthrough, one minute for architecture, two minutes for the API and checkpoint, one minute for authorization, one minute for Floci evidence and 30 seconds for the release decision.
+
 ## Preparation
 
 1. Record the reviewed commit using `git rev-parse HEAD`.

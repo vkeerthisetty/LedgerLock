@@ -133,6 +133,8 @@ The local Floci-GCP execution additionally observed:
 
 ## 10. Limitations
 
+The guided walkthrough uses a disposable five-record FastAPI session per visitor. A demo administrator may change that copy after login. Local Chrome checks detected an edited amount, a missing middle record and a swapped pair. Removing the final record left a valid prefix and failed the original length and last-hash check. This unsigned reference lives in process memory and expires with the session after 30 minutes. It provides no independent signing authority. The optional browser simulation runs separately. See the [walkthrough evidence](../evidence/test-matrix.md).
+
 - Render restarts and redeployments clear the active ledger and checkpoint.
 - Event creation is intentionally public for the synthetic demonstration and has no user authentication.
 - The active API's local HMAC is not KMS signing; the separate adapter is verified only in Floci.

@@ -1,0 +1,38 @@
+.tour-banner,#tour {color:#142c46;background:white;border:1px solid #dce6ef;border-radius:16px;padding:clamp(16px,3vw,30px)}
+.tour-banner {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:linear-gradient(110deg,#e2f3ff,#fff);margin-bottom:18px;grid-column:1/-1}
+.tour-banner h2,#tour h2 {font-size:clamp(20px,3vw,28px);letter-spacing:-.035em;margin:8px 0}
+.tour-banner p,#tour p {font-size:14px;line-height:1.5;color:#486078;margin:4px 0}
+#tour {width:min(900px,95vw);max-height:94dvh;margin:auto;box-sizing:border-box}
+#tour::backdrop {background:#081e37aa}
+#tour form[method] {float:right}
+#tour article {display:flex;gap:8px;align-items:center}
+#tour article details {flex:1;min-width:0}
+#tour summary strong {overflow-wrap:anywhere}
+#tour #tour-edit,#tour #tour-login {background:#f3f7fc;padding:14px;border-radius:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+#tour label {display:grid;gap:5px;font-size:13px;flex:1;min-width:120px}
+#tour input,#tour select {width:100%;min-width:0;padding:10px;border:1px solid #aec2d7;border-radius:7px;font-size:16px;background:white;color:#142c46}
+#tour h3,#tour #original,#tour-edit>div {width:100%;margin:0;overflow-wrap:anywhere}
+#tour-edit>div {display:flex;gap:6px;flex-wrap:wrap}
+#tour .button,.tour-banner .button {background:#edf4fa;color:#064e87;border:1px solid #dbe6f1;padding:10px 12px;border-radius:8px;cursor:pointer}
+#tour .button-primary,.tour-banner .button-primary {background:#0068cb;color:white}
+#tour .button:disabled {opacity:.5}
+#tour article details.bad {border-color:#be5036}
+#tour #tour-checkpoint {font-weight:600}
+#tour {overflow-wrap:anywhere}
+.tour-label {font-size:11px;letter-spacing:.09em;color:#0669af}
+#tour-actions {display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#tour-result {clear:both;background:#eef5ff;padding:14px;border-radius:10px;margin-top:16px;font-size:15px;line-height:1.5}
+#tour-result.good {background:#dcf8ee;color:#065843}
+#tour-result.bad,#tour details.bad {background:#fff0ec;color:#992c19}
+#tour details {border:1px solid #dae4ee;border-radius:9px;margin:6px 0;padding:12px;font-size:14px}
+#tour summary {cursor:pointer;display:grid;grid-template-columns:32px 1fr 1fr 1fr;gap:8px;align-items:center}
+#tour summary b {color:#0064ae}
+#tour code {overflow-wrap:anywhere;font-size:12px}
+#tour details div {margin-top:10px;overflow-wrap:anywhere}
+@media(max-width:600px){
+ #tour summary {grid-template-columns:30px 1fr}
+ #tour summary code {grid-column:2}
+ #tour form[method] {float:none;margin-bottom:10px}
+ #tour article {display:block;border-bottom:1px solid #e6edf5;padding-bottom:6px}
+ #tour summary code {font-size:11px}
+}

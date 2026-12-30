@@ -1,5 +1,18 @@
 # LedgerLock Test Evidence Matrix
 
+## Guided walkthrough — local working copy based on 6e68aa1
+
+Headless Chrome exercised mock and live FastAPI pages at 1366×900 and 390×844. Each run used the local demo API, verified five records, rejected incorrect credentials, signed in, changed the amount, deleted a middle record, swapped two records, deleted the last record, reset and signed out. Local pytest recorded 38 passes and two skips. The captures below use local live mode.
+
+| Result | Desktop | Mobile |
+|---|---|---|
+| Original | [Valid](1366-verify.png) | [Valid](390-verify.png) |
+| Amount changed | [Mismatch](1366-edit.png) | [Mismatch](390-edit.png) |
+| Missing record | [Gap](1366-delete.png) | [Gap](390-delete.png) |
+| Reordered records | [Order](1366-swap.png) | [Order](390-swap.png) |
+| Last record removed | [Ending](1366-end.png) | [Ending](390-end.png) |
+| Restored | [Reset](1366-reset.png) | [Reset](390-reset.png) |
+
 - Evidence date: 28 November 2026
 - Tested source baseline: Floci integration revision based on parent `a0e9cdc`
 - Environment: Python 3.12.14 on Windows; Render public deployment; Floci-GCP 0.13.0

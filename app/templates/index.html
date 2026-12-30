@@ -7,6 +7,8 @@
     <title>LedgerLock Integrity Workspace</title>
     <link rel="stylesheet" href="{{ url_for('static', path='/css/styles.css') }}">
     <script src="{{ url_for('static', path='/js/app.js') }}" defer></script>
+    <script src="{{ url_for('static', path='/js/demo.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/demo.css') }}">
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -63,6 +65,46 @@
         </div>
 
         <main id="main-content" class="workspace">
+          <section class="tour-banner">
+            <div><h2>Can you spot a changed audit record?</h2><p>Verify five linked events, change one and see where the chain breaks.</p></div>
+            <button type="button" class="button button-primary" id="start-tour">Start guided demo →</button>
+          </section>
+          <dialog id="tour" aria-labelledby="tour-title">
+            <form method="dialog"><button class="button button-muted">Close demo</button></form>
+            <strong class="tour-label" id="tour-mode">DISPOSABLE LEDGER</strong>
+            <h2 id="tour-title">Follow the audit trail</h2>
+            <p id="tour-guide">Verify the original records. Sign in to change one, then verify again.</p>
+            <div id="tour-result" role="status"></div>
+            <p id="tour-checkpoint">Checkpoint · Unchecked</p>
+            <div id="tour-actions">
+              <button class="button button-primary" data-step="verify">Verify</button>
+              <button class="button button-muted" data-step="login">Admin login</button>
+              <button class="button button-muted" data-step="logout">Logout</button>
+              <button class="button button-muted" data-step="reset">Reset demo</button>
+              <button class="button button-muted" data-step="start">Retry server</button>
+              <button class="button button-muted" data-step="preview">Browser simulation</button>
+            </div>
+            <form id="tour-login" hidden>
+              <label>Username<input name="username" autocomplete="username" required></label>
+              <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+              <button class="button button-primary">Sign in</button>
+            </form>
+            <form id="tour-edit" hidden>
+              <h3 id="selection"></h3>
+              <p id="original"></p>
+              <label>Action<input name="action" required maxlength="80"></label>
+              <label>Amount (₹)<input name="amount" type="number" min="0" max="999999999" step="1"></label>
+              <label>Swap with<select name="other"></select></label>
+              <div>
+                <button class="button button-primary">Save</button>
+                <button class="button button-muted" type="button" data-step="delete">Delete</button>
+                <button class="button button-muted" type="button" data-step="swap">Swap</button>
+                <button class="button button-muted" type="button" data-step="cancel">Cancel</button>
+              </div>
+            </form>
+            <div id="tour-list"></div>
+            <p id="tour-note"></p>
+          </dialog>
           <section id="overview" class="summary-grid" aria-labelledby="overview-heading">
             <article class="summary-card status-summary">
               <div class="card-kicker"><span class="live-dot"></span>Current integrity</div>

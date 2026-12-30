@@ -18,8 +18,8 @@ The frontend is ready for integration only when all applicable checks pass.
 - [x] The browser never connects directly to Firestore or Cloud KMS.
 - [x] No credentials, private keys, tokens, raw service-account files, or stack traces were observed in the tested HTML, JavaScript, local logs or API responses.
 - [ ] User-provided values are rendered as text, not interpreted as HTML.
-- [ ] Controlled tamper actions are available only in explicitly labelled demo mode.
-- [ ] Demo tampering affects disposable synthetic data only.
+- [x] Controlled tamper actions are available only in explicitly labelled demo mode.
+- [x] Demo tampering affects disposable synthetic data only.
 
 ## Usability and evidence
 

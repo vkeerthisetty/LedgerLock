@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from signing.kms_adapter import CheckpointSignerAdapter
 
 from app.api import router
+from app.demo import demo_router
 from app.cloud_logging import SecurityLoggerAdapter
 from app.local_storage import LocalLedgerStorage
 from app.security_logging import log_security_event
@@ -61,6 +62,7 @@ app.state.security_logger = SecurityLoggerAdapter(
 )
 app.state.logging_degraded = False
 app.include_router(router)
+app.include_router(demo_router)
 
 app.mount(
     "/static",
