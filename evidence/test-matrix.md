@@ -2,6 +2,8 @@
 
 ## Team integration review
 
+[GitHub Actions run 116](https://github.com/vkeerthisetty/LedgerLock/actions/runs/52776170836) passed foundation checks and Floci integration on 302b9d0. Chrome passed the combined walkthrough in desktop and mobile layouts for both live and mock dashboards. The walkthrough exercised the disposable server session. Docker was unavailable locally. Simultaneous writes, a Floci container restart and hosted IAM enforcement require additional evidence.
+
 Baseline 2192de3 with runtime 08379fb, architecture bca6d2d (includes 5389c22), IAM be48475 and security cccf579. The combined local pytest run passed 46 tests with three opt-in skips. Reproduce with `python -m pytest -q`. The demo permission cases in tests/test_demo_session.py cover incorrect login, visitor write denial, independent sessions, admin edits and denial after logout. IAM checks inspect configuration. Floci execution is tracked separately by CI.
 
 ## Guided walkthrough — local working copy based on 6e68aa1

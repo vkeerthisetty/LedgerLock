@@ -144,7 +144,7 @@ The guided walkthrough uses a disposable five-record FastAPI session per visitor
 - Render restarts and redeployments clear the active ledger and checkpoint.
 - Event creation is intentionally public for the synthetic demonstration and has no user authentication.
 - The active API's local HMAC is not KMS signing; the separate adapter is verified only in Floci.
-- Firestore concurrency and API-restart persistence are verified only in local Floci.
+- Floci verified persistence across a FastAPI restart. Simultaneous writes and Floci container recovery still need separate runs.
 - Cloud-mode event creation, verification and checkpoint security events are written through the sanitized logging adapter.
 - Real GCP Firestore, KMS and Logging are not verified.
 - Cloud Run runtime and IAM enforcement are not verified.
