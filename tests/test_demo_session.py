@@ -94,6 +94,7 @@ def test_demo_amount_edit_and_reset(monkeypatch):
     assert result["failed_position"] == 3
     assert result["expected_sequence"] == 3
     assert result["observed_sequence"] == 3
+    assert "stored hash" in result["message"]
 
     reset = client.post("/api/demo/reset")
     assert reset.status_code == 200
@@ -116,6 +117,7 @@ def test_demo_middle_deletion_and_swap(monkeypatch):
     assert result["failed_position"] == 3
     assert result["expected_sequence"] == 3
     assert result["observed_sequence"] == 4
+    assert "Expected #3 but found #4" in result["message"]
     assert result["checkpoint_status"] == "invalid"
 
     # Restore the original records.

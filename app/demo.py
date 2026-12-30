@@ -349,7 +349,14 @@ async def verify(session: Session = Depends(current)):
         expected_sequence = failed_position
 
         if 1 <= failed_position <= len(rows):
-            observed_sequence = rows[failed_position - 1].get("sequence")
+            record = rows[failed_position - 1]
+            observed_sequence = record.get("sequence")
+            if observed_sequence != expected_sequence:
+                chain_message = f"Expected #{expected_sequence} but found #{observed_sequence}."
+            elif calculate_hash(record) != record["current_hash"]:
+                chain_message = f"Record #{observed_sequence} no longer matches its stored hash."
+            else:
+                chain_message = f"Record #{observed_sequence} has a broken previous hash link."
 
     # Empty ledgers are invalid.
     if not rows:
