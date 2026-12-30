@@ -1,5 +1,9 @@
 # LedgerLock Test Evidence Matrix
 
+## Team integration review
+
+Baseline 2192de3 with runtime 08379fb, architecture bca6d2d (includes 5389c22), IAM be48475 and security cccf579. The combined local pytest run passed 46 tests with three opt-in skips. Reproduce with `python -m pytest -q`. The demo permission cases in tests/test_demo_session.py cover incorrect login, visitor write denial, independent sessions, admin edits and denial after logout. IAM checks inspect configuration. Floci execution is tracked separately by CI.
+
 ## Guided walkthrough — local working copy based on 6e68aa1
 
 Headless Chrome exercised mock and live FastAPI pages at 1366×900 and 390×844. Each run used the local demo API, verified five records, rejected incorrect credentials, signed in, changed the amount, deleted a middle record, swapped two records, deleted the last record, reset and signed out. Local pytest recorded 38 passes and two skips. The captures below use local live mode.

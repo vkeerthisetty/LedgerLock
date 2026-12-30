@@ -133,6 +133,12 @@ The local Floci-GCP execution additionally observed:
 
 ## 10. Limitations
 
+### Integrated review following 2192de3
+
+The runtime review retained FastAPI demo routing, stored checkpoint signature checks and allowlisted event logging. Local file checkpoint writes require an explicit LEDGERLOCK_LOCAL_CHECKPOINT_PATH. The ledger itself remains disposable in local mode. The guided demo has its own temporary ledger.
+
+The session tests exercise rejected login, visitor restrictions, independent clients, authorized edits, logout and reset. IAM-01 checks deployment configuration only. Runtime IAM enforcement, Cloud Run access, concurrent writes and emulator container recovery remain open. The previous API restart evidence covers restarting FastAPI while Floci stays running.
+
 The guided walkthrough uses a disposable five-record FastAPI session per visitor. A demo administrator may change that copy after login. Local Chrome checks detected an edited amount, a missing middle record and a swapped pair. Removing the final record left a valid prefix and failed the original length and last-hash check. This unsigned reference lives in process memory and expires with the session after 30 minutes. It provides no independent signing authority. The optional browser simulation runs separately. See the [walkthrough evidence](../evidence/test-matrix.md).
 
 - Render restarts and redeployments clear the active ledger and checkpoint.

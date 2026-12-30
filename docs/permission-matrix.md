@@ -1,5 +1,7 @@
 # LedgerLock Permission Matrix
 
+The guided demo uses a separate session. Visitors can read and verify their copy. A signed-in demo admin can edit, delete, swap and reset that copy. Logout returns the session to visitor access. The demo role grants no authority to sign checkpoints on the active ledger.
+
 ## 1. Purpose
 
 This document defines the intended access permissions for LedgerLock components and user roles.

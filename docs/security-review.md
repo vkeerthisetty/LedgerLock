@@ -144,7 +144,7 @@ The following controls must be addressed before production deployment:
 7. Broader security logging coverage across API operations.
 8. Production log access restrictions and monitoring.
 
-The current application is a development/mock foundation. Passing local tests does not establish production security or cloud integration.
+This review records the original development baseline. For current FastAPI session restrictions, local Floci coverage and hosted limitations, see the [assessment report](security-assessment-report.md).
 
 ## 8. Conclusion
 

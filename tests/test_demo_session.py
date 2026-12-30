@@ -23,6 +23,18 @@ def start_admin(monkeypatch):
     return client, response.json()["records"]
 
 
+def test_rejected_demo_login_keeps_visitor_permissions(monkeypatch):
+    monkeypatch.setenv("LEDGERLOCK_DEMO_PASSWORD", secrets.token_urlsafe(24))
+    with TestClient(app) as client:
+        client.post("/api/demo/start")
+        denied = client.post("/api/demo/login", json={
+            "username": "admin", "password": secrets.token_urlsafe(20)
+        })
+        assert denied.status_code == 401
+        assert client.get("/api/demo/ledger").json()["admin"] is False
+        assert client.post("/api/demo/reset").status_code == 403
+
+
 def test_private_demo_permissions_and_reference(monkeypatch):
     password = secrets.token_urlsafe(24)
     monkeypatch.setenv("LEDGERLOCK_DEMO_PASSWORD", password)
