@@ -1,0 +1,97 @@
+
+flowchart TB
+    USER["User / Browser"]
+
+    subgraph BROWSER["1. BROWSER SIMULATION"]
+        direction TB
+        UI["LedgerLock Dashboard"]
+        SIM["Synthetic browser-side records"]
+        BHASH["Browser-side hash simulation"]
+        BVERIFY["Browser-side verification result"]
+        UI --> SIM --> BHASH --> BVERIFY
+    end
+
+    subgraph DEMO["2. FASTAPI GUIDED DEMO"]
+        direction TB
+        DAPI["FastAPI Demo API"]
+        SESSION["Visitor-specific session ID"]
+        ADMIN["Demo Admin Session"]
+        DEMOLEDGER["Disposable in-memory demo ledger"]
+        DVERIFY["Demo chain verification"]
+        REFERENCE["Unsigned reference checkpoint"]
+        DLOG["Sanitized security logging"]
+
+        DAPI --> SESSION
+        SESSION --> ADMIN
+        ADMIN --> DEMOLEDGER
+        DEMOLEDGER --> DVERIFY
+        REFERENCE --> DVERIFY
+        DAPI --> DLOG
+    end
+
+    subgraph RENDER["3. PUBLIC RENDER DEPLOYMENT"]
+        direction TB
+        RUI["Deployed frontend"]
+        RAPI["FastAPI API"]
+        RSTORE["LocalLedgerStorage"]
+        RLEDGER["In-memory AuditLedger"]
+        RCP["Optional local JSON checkpoint"]
+        RVERIFY["API chain verification"]
+        RLOG["Application logging"]
+
+        RUI --> RAPI
+        RAPI --> RSTORE
+        RSTORE --> RLEDGER
+        RSTORE --> RCP
+        RAPI --> RVERIFY
+        RAPI --> RLOG
+    end
+
+    subgraph FLOCI["4. LOCAL FLOCI VERIFICATION"]
+        direction TB
+        FAPI["FastAPI cloud-mode test runtime"]
+        FSTORE["Firestore emulator"]
+        FKMS["Cloud KMS emulator"]
+        FLOG["Cloud Logging emulator"]
+        FVERIFY["Runtime integration verification"]
+        FEVIDENCE["Passed local integration tests"]
+
+        FAPI --> FSTORE
+        FAPI --> FKMS
+        FAPI --> FLOG
+        FSTORE --> FVERIFY
+        FKMS --> FVERIFY
+        FLOG --> FVERIFY
+        FVERIFY --> FEVIDENCE
+    end
+
+    subgraph SECURITY["SHARED INTEGRITY CONCEPTS"]
+        direction TB
+        RECORD["Canonical audit record"]
+        HASH["Sequence + previous hash + SHA-256"]
+        SIGN["Checkpoint signer"]
+        VERIFY["Chain and checkpoint verification"]
+        RESULT["Integrity result"]
+
+        RECORD --> HASH
+        HASH --> VERIFY
+        SIGN --> VERIFY
+        VERIFY --> RESULT
+    end
+
+    USER --> UI
+    USER --> DAPI
+    USER --> RUI
+
+    DEMOLEDGER -.-> RECORD
+    RLEDGER -.-> RECORD
+    FSTORE -.-> RECORD
+
+    classDef implemented fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef emulator fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef limitation fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef concept fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+
+    class UI,SIM,BHASH,BVERIFY,DAPI,SESSION,ADMIN,DEMOLEDGER,DVERIFY,REFERENCE,DLOG,RAPI,RSTORE,RLEDGER,RVERIFY,RLOG,FAPI,FSTORE,FKMS,FLOG,FVERIFY,FEVIDENCE implemented
+    class RCP limitation
+    class RECORD,HASH,SIGN,VERIFY,RESULT concept

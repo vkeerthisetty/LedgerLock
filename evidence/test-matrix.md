@@ -1,5 +1,18 @@
 # LedgerLock Test Evidence Matrix
 
+## Coordinator review of PR #10
+
+Application baseline `52b2218` plus [architecture revision 807f56a](https://github.com/vkeerthisetty/LedgerLock/pull/10). [Run 117](https://github.com/vkeerthisetty/LedgerLock/actions/runs/52776414701) passed on the application baseline. The six architecture files change documentation only.
+
+| Check | Observed result |
+|---|---|
+| Local pytest, `python -m pytest -q -rs` | 46 passed, two Floci checks and one hosted IAM check skipped, two warnings |
+| Local unittest, `python -m unittest discover -s tests` | 38 discovered, 37 passed, one skipped. Overlaps pytest. |
+| Architecture | Draw.io XML parsed. All nine documented demo routes match app/demo.py. Visitor verification and admin edits use a disposable session with an unsigned reference. |
+| Public Render | GET /api/health returned 200, ledgerlock-api, production. GET / returned guided demo and login markup. Deployment SHA and authenticated hosted flow remain unconfirmed. |
+
+See the [diagram](../docs/LedgerLock_Architecture_Final.drawio.png), [data flow](../docs/data-flow.md), [permissions](../docs/permission-matrix.md) and [threat model](../docs/threat-model.md).
+
 ## Team integration review
 
 [GitHub Actions run 116](https://github.com/vkeerthisetty/LedgerLock/actions/runs/52776170836) passed foundation checks and Floci integration on 302b9d0. Chrome passed the combined walkthrough in desktop and mobile layouts for both live and mock dashboards. The walkthrough exercised the disposable server session. Docker was unavailable locally. Simultaneous writes, a Floci container restart and hosted IAM enforcement require additional evidence.

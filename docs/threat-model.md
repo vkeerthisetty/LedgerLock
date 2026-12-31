@@ -1,13 +1,12 @@
-
 # LedgerLock – Threat Model
 
 ## 1. Purpose
 
 This document identifies potential security threats to LedgerLock, the assets that require protection, possible attackers, trust boundaries and proposed mitigations.
 
-It also distinguishes local development, Floci verification and the active Render deployment.
+It distinguishes local development, the guided demo, Floci verification and the active Render deployment.
 
-The threat model describes risks to the intended system design. It does not claim that every mitigation has already been implemented.
+The threat model describes risks to the intended system design. It does not claim that every mitigation has already been implemented or independently verified.
 
 ## 2. System Overview
 
@@ -25,6 +24,10 @@ It uses:
 
 The browser communicates with the backend API. It must not directly access protected storage or signing services.
 
+The guided demo provides a separate demonstration environment with synthetic records and individual visitor sessions. Visitors can view and verify their records. An authenticated demo administrator can perform controlled modifications to demonstrate integrity failures.
+
+Demo administrator permissions are separate from active-ledger checkpoint-signing authorization.
+
 ## 3. Assets to Protect
 
 | Asset | Security importance |
@@ -36,6 +39,8 @@ The browser communicates with the backend API. It must not directly access prote
 | Private signing key | Must remain confidential |
 | Public verification key | Must remain trustworthy |
 | Credentials and tokens | Must remain confidential |
+| Demo session tokens | Must prevent unauthorized session access |
+| Demo session records | Must remain isolated between visitors |
 | Access permissions | Must prevent unauthorized operations |
 | Security logs | Must not expose sensitive information |
 | Deployment configuration | Must not expose secrets or weaken security |
@@ -48,13 +53,20 @@ Local execution supports development and testing.
 
 The current application defaults to mock mode. Synthetic browser preview behaviour must not be mistaken for live cryptographic verification.
 
+The guided demo uses backend-managed sessions and synthetic records. These sessions are stored in process memory.
+
 Local credentials and environment files must not be committed.
 
 ### 4.2 Floci Verification
 
-Floci is identified as a verification environment or process in the project integration context.
+Floci is used as a local emulator environment for testing LedgerLock's cloud integration adapters.
 
-Its exact execution model and deployment relationship remain unconfirmed.
+The following integration tests have successfully passed:
+
+- `tests/test_floci_integration.py` — verifies Firestore record storage and retrieval, checkpoint persistence and recovery, Cloud KMS signing and verification, and Cloud Logging submission and retrieval.
+- `tests/test_floci_runtime_api.py` — verifies cloud-mode FastAPI event creation, sequential record allocation, checkpoint authorization and verification, persistence across API process restarts, stale checkpoint detection, and security-log filtering.
+
+These results demonstrate successful integration with the local Floci-GCP emulator for the operations covered by the executed tests.
 
 Potential risks include:
 
@@ -71,6 +83,8 @@ Mitigation:
 - Keep verification claims limited to the tests performed.
 - Confirm the exact Floci workflow with the integration owner.
 
+Floci verification does not establish production Google Cloud deployment, production IAM configuration or production operational readiness.
+
 ### 4.3 Active Render Deployment
 
 Render is identified by the team as the active application deployment.
@@ -82,6 +96,7 @@ Potential risks include:
 - Public access to operations that should require authorization.
 - Unverified backend or cloud integration claims.
 - Differences between the deployed revision and tested revision.
+- Loss of in-memory data or sessions after process restarts.
 
 Mitigation:
 
@@ -91,6 +106,7 @@ Mitigation:
 - Restrict sensitive operations.
 - Use synthetic records.
 - Record deployment verification evidence.
+- Document the storage and session persistence limitations.
 
 An active Render deployment does not independently establish Firestore or KMS integration.
 
@@ -110,25 +126,39 @@ The backend validates requests and controls ledger operations.
 
 It must enforce authentication and authorization and prevent unauthorized modifications.
 
-### 5.3 Storage Boundary
+The guided demo uses cookie-based session identification. Demo editing operations require an authenticated demo administrator session.
+
+### 5.3 Demo Session Boundary
+
+Each guided demo visitor receives a separate session token and a separate copy of the synthetic records.
+
+The session token is stored in an HTTP-only cookie.
+
+The current implementation stores sessions in a process-level in-memory dictionary. This provides isolation within the current single-process implementation but does not establish shared session storage across multiple backend workers.
+
+### 5.4 Storage Boundary
 
 The storage service contains audit records and checkpoint information.
 
 Access must be restricted to authorized service identities.
 
-### 5.4 Signing Boundary
+The guided demo's disposable records and reference checkpoint must remain separate from the active-ledger storage and checkpoint.
 
-The signing service protects the private key used to sign checkpoints.
+### 5.5 Signing Boundary
+
+The signing service protects the private key used to sign active-ledger checkpoints.
 
 Only authorized backend operations should be permitted to request signatures.
 
-### 5.5 Logging Boundary
+The guided demo reference checkpoint is an unsigned comparison against the original demo records. It must not be represented as a cryptographically signed checkpoint.
+
+### 5.6 Logging Boundary
 
 Security logs must be protected against unauthorized access.
 
 Only allowlisted, sanitized fields should be accepted. Complete event payloads and secret material must not be logged unnecessarily.
 
-### 5.6 Deployment Boundary
+### 5.7 Deployment Boundary
 
 Local development, Floci verification and Render deployment must have clearly documented responsibilities.
 
@@ -144,38 +174,40 @@ Potential threat actors include:
 4. Attackers who obtain compromised application credentials.
 5. Insiders with excessive permissions.
 6. Attackers attempting to modify stored audit records.
-7. Attackers attempting to misuse checkpoint signing operations.
+7. Attackers attempting to misuse checkpoint-signing operations.
+8. Attackers attempting to steal or reuse demo session tokens.
+9. Attackers attempting to interfere with concurrent backend operations.
 
 ## 7. Threat Identification and Mitigation
 
 ### T1 – Unauthorized Audit Event Submission
 
-Threat:
+**Threat:**
 
 An attacker submits unauthorized or malformed audit events.
 
-Impact:
+**Impact:**
 
 False or misleading audit records may be created.
 
-Mitigation:
+**Mitigation:**
 
 - Validate all input on the backend.
-- Enforce authentication and authorization.
+- Enforce authentication and authorization where required.
 - Restrict allowed event types and field lengths.
 - Reject invalid requests safely.
 
 ### T2 – Audit Record Modification
 
-Threat:
+**Threat:**
 
 An attacker modifies a previously stored audit record.
 
-Impact:
+**Impact:**
 
 The integrity of the audit trail may be compromised.
 
-Mitigation:
+**Mitigation:**
 
 - Recalculate record hashes during verification.
 - Check previous-hash relationships.
@@ -183,49 +215,54 @@ Mitigation:
 
 ### T3 – Record Deletion or Reordering
 
-Threat:
+**Threat:**
 
 An attacker deletes or reorders records.
 
-Impact:
+**Impact:**
 
 Sequence gaps or broken hash relationships may occur.
 
-Mitigation:
+**Mitigation:**
 
 - Assign server-controlled sequence numbers.
 - Verify sequence continuity.
 - Verify previous-hash relationships.
 - Compare the chain against a trusted checkpoint.
 
+In the guided demo, record deletion and swapping intentionally preserve the original stored sequence and hash values so that verification can demonstrate tampering.
+
+Deleting the final demo record can leave the remaining hash chain valid while causing the original demo reference-checkpoint comparison to fail.
+
 ### T4 – Checkpoint Manipulation
 
-Threat:
+**Threat:**
 
 An attacker modifies or replaces checkpoint information.
 
-Impact:
+**Impact:**
 
 The system may lose its independent reference for verifying the ledger.
 
-Mitigation:
+**Mitigation:**
 
-- Sign checkpoints using a protected signing key.
+- Sign active-ledger checkpoints using a protected signing key.
 - Verify checkpoint signatures.
 - Restrict checkpoint creation to authorized identities.
 - Protect checkpoint storage and signing permissions independently.
+- Keep the unsigned guided-demo reference checkpoint separate from trusted signed checkpoints.
 
 ### T5 – Private Key Exposure
 
-Threat:
+**Threat:**
 
 A private signing key is exposed through source code, logs, frontend assets or unauthorized access.
 
-Impact:
+**Impact:**
 
 An attacker may create fraudulent checkpoint signatures.
 
-Mitigation:
+**Mitigation:**
 
 - Keep private keys in a protected signing service.
 - Apply least-privilege IAM permissions.
@@ -235,15 +272,15 @@ Mitigation:
 
 ### T6 – Unauthorized Storage Access
 
-Threat:
+**Threat:**
 
 An attacker obtains excessive access to the ledger storage service.
 
-Impact:
+**Impact:**
 
 Audit records or checkpoint data may be read or modified without authorization.
 
-Mitigation:
+**Mitigation:**
 
 - Apply least-privilege Firestore permissions.
 - Use dedicated service identities.
@@ -252,15 +289,15 @@ Mitigation:
 
 ### T7 – Sensitive Information Exposure
 
-Threat:
+**Threat:**
 
 Sensitive information is exposed through error messages, logs or API responses.
 
-Impact:
+**Impact:**
 
 Attackers may obtain credentials, internal system information or unnecessary personal data.
 
-Mitigation:
+**Mitigation:**
 
 - Return safe error messages.
 - Redact sensitive log fields.
@@ -268,40 +305,122 @@ Mitigation:
 - Never log secrets or private keys.
 - Avoid exposing internal stack traces and paths.
 - Avoid logging complete event payloads unnecessarily.
+- Ensure session tokens and credentials are not included in logs.
 
 ### T8 – False Confidence in Mock Mode
 
-Threat:
+**Threat:**
 
 A user mistakes frontend mock mode for a working cryptographic or cloud-integrated system.
 
-Impact:
+**Impact:**
 
 The security capabilities of the project may be incorrectly represented.
 
-Mitigation:
+**Mitigation:**
 
 - Clearly label mock mode.
 - Distinguish simulated behaviour from verified implementation.
 - Require integration evidence before claiming live functionality.
+- Clearly identify the guided demo reference checkpoint as unsigned.
 
 ### T9 – Deployment and Verification Confusion
 
-Threat:
+**Threat:**
 
 A successful verification run is incorrectly presented as proof that the active deployment is secure, or an active deployment is incorrectly presented as proof of completed verification.
 
-Impact:
+**Impact:**
 
 Release decisions may rely on incorrect assumptions about the deployed system.
 
-Mitigation:
+**Mitigation:**
 
 - Identify Floci verification and Render deployment separately.
 - Record source revisions and test results.
 - Verify the active deployment independently.
 - Document the actual API mode.
 - Keep unverified integrations labelled as unverified.
+
+### T10 – Unauthorized Demo Session Access
+
+**Threat:**
+
+An attacker obtains, reuses or attempts to guess a visitor's demo session token.
+
+**Impact:**
+
+The attacker may access another visitor's demo records or inherit that visitor's demo administrator permissions.
+
+**Mitigation:**
+
+- Generate unpredictable session tokens using a cryptographically secure random generator.
+- Store tokens in HTTP-only cookies.
+- Use secure cookie transmission over HTTPS.
+- Apply appropriate SameSite and cookie path restrictions.
+- Rotate session tokens after successful login and logout.
+- Reject expired or invalid sessions.
+- Avoid exposing session tokens through logs or frontend scripts.
+- Review session handling against cross-site request forgery risks.
+
+### T11 – Unauthorized Demo Administration and Login Abuse
+
+**Threat:**
+
+An attacker attempts to gain demo administrator privileges through incorrect credentials, repeated login attempts or unauthorized administrative requests.
+
+**Impact:**
+
+The attacker may edit, delete, swap or reset another user's demo records.
+
+**Mitigation:**
+
+- Require server-side credential validation.
+- Protect edit, delete, swap and reset routes with administrator authorization.
+- Reject unauthorized operations.
+- Apply login retry restrictions.
+- Keep demo administrator credentials separate from checkpoint-signing credentials.
+- Test authorization before login and after logout.
+- Do not treat demo login as permission to create active-ledger checkpoints.
+
+### T12 – Concurrent Demo Session Modification
+
+**Threat:**
+
+Multiple simultaneous requests modify the same demo session without appropriate synchronization.
+
+**Impact:**
+
+Records may be lost, overwritten or left in an inconsistent state. Verification results may not represent a consistent ledger snapshot.
+
+**Mitigation:**
+
+- Introduce appropriate per-session synchronization.
+- Validate record state before modifying it.
+- Make concurrent modifications safe and predictable.
+- Test simultaneous edit, delete, swap and reset operations.
+- Verify that concurrent requests do not produce inconsistent record sequences.
+
+The current session implementation modifies in-memory records without an explicit per-session lock. Concurrent modification safety requires further testing and implementation.
+
+### T13 – Demo Session Loss and Multi-Worker Inconsistency
+
+**Threat:**
+
+A backend restart, process replacement or request routed to another worker makes an existing demo session unavailable.
+
+**Impact:**
+
+Visitors may lose their demo progress or receive session-expiration errors even when their cookie has not reached its configured expiry.
+
+**Mitigation:**
+
+- Document the current in-memory session limitation.
+- Test session behaviour after backend restart.
+- Test requests across multiple workers.
+- Consider shared session storage if multi-instance deployment is required.
+- Ensure expired sessions are rejected safely.
+- Do not claim durable session persistence until it is implemented and verified.
 
 ## 8. Important Security Limitations
 
@@ -312,6 +431,10 @@ An attacker who can rewrite every record and recompute every hash may construct 
 An independently protected signed checkpoint helps detect changes to the checkpointed history.
 
 A compromised event-producing application may also create false events before they are recorded. Hashing cannot prove that the original event was truthful.
+
+The guided demo uses a separate reference comparison rather than a cryptographically signed checkpoint. Its purpose is to demonstrate the difference between hash-chain integrity and checking against an original reference.
+
+The current guided demo session store is process-local and in memory. It does not provide durable sessions or automatic session sharing between backend workers.
 
 Checkpoint frequency and protection of signing keys are important to the overall security design.
 
@@ -328,54 +451,70 @@ The design assumes:
 7. Cloud configuration and security permissions are reviewed.
 8. Deployment evidence corresponds to the source revision being assessed.
 9. Floci verification and Render deployment are not treated as interchangeable.
+10. Demo session tokens remain confidential.
+11. Session authorization is checked on every protected operation.
+12. Concurrent session modifications are handled safely before claiming concurrency support.
 
 These assumptions must be checked during implementation and testing.
 
-## 10. Conclusion
+## 10. Cloud Integration Threats and Risks
 
-LedgerLock aims to detect unauthorized changes to stored audit records.
-
-Its security depends on the combined use of hash chaining, trusted checkpoints, protected signing operations, backend authorization and reliable verification.
-
-Local development, Floci verification and the active Render deployment must be assessed separately.
-
-The system must be tested against the identified threats before release.
-
-## Cloud Integration Threats and Risks
-
-The following are target-architecture risks. Mitigations listed here are requirements, not claims that controls are already implemented.
+The following are target-architecture risks. Mitigations listed here are requirements, not claims that all controls are already implemented.
 
 ### Firestore
+
 - Excessive IAM permissions could allow unauthorized reading, modification or deletion of ledger records.
 - Concurrent API instances could allocate duplicate sequences or overwrite records if sequence allocation is not atomic.
 - Replayed or modified records could undermine ledger integrity if verification and checkpoint consistency are not enforced.
 - Compromised service credentials could expose synthetic test data and ledger operations.
 
-Required controls: least-privilege service identities, transactional sequence allocation, integrity verification, controlled retention and audit logging.
+**Required controls:** least-privilege service identities, transactional sequence allocation, integrity verification, controlled retention and audit logging.
 
 ### Cloud KMS
+
 - Unauthorized signing permissions could allow forged checkpoints.
 - Incorrect key versions or algorithms could cause verification failures or trust confusion.
 - Key deletion, disabling or rotation could affect checkpoint verification.
 - Local HMAC output could be incorrectly presented as Cloud KMS evidence.
 
-Required controls: non-exportable private keys, restricted signing permissions, explicit key-version identification, public-key signature verification and auditable key operations. Keep local HMAC clearly separated from KMS.
+**Required controls:** non-exportable private keys, restricted signing permissions, explicit key-version identification, public-key signature verification and auditable key operations. Keep local HMAC clearly separated from KMS.
 
 ### Cloud Logging
+
 - Sensitive data could leak through logs.
 - Log injection or forged events could mislead incident investigation.
 - Excessive permissions could allow unauthorized log access or deletion.
 - Logging outages or an unwired adapter could leave security events unavailable.
 - Redaction rules may not detect every secret format.
 
-Required controls: allowlisted and sanitized fields, restricted access, appropriate retention, delivery monitoring and tests using synthetic data.
+**Required controls:** allowlisted and sanitized fields, restricted access, appropriate retention, delivery monitoring and tests using synthetic data.
 
 ### Deployment and Identity
+
 - Cloud Run service identity may have excessive project-level permissions.
 - A service deployed with unauthenticated access disabled will require an appropriate authenticated client flow; the browser must not be assumed to provide a Google identity token automatically.
 - Render, Floci and Cloud Run configurations may differ and must be verified independently.
+- Demo administrator authentication must not be confused with cloud service identity or checkpoint-signing authorization.
+- The active API's shared `X-Admin-Token` check must not be represented as a complete production identity-management system.
 
-Required controls: least-privilege IAM, explicit API authentication and authorization, and environment-specific deployment evidence.
+**Required controls:** least-privilege IAM, explicit API authentication and authorization, and environment-specific deployment evidence.
 
 ### Current Implementation Limitations
-Render uses disposable process memory. Floci exercises Firestore, KMS and Logging locally. Runtime IAM, durable cloud deployment and concurrent writes still require separate evidence.
+
+- Guided demo sessions are stored in process memory.
+- Sessions are not demonstrated to be shared between multiple backend workers.
+- Concurrent modifications to a single demo session require further testing and synchronization.
+- The Floci integration workflow exercises Firestore, KMS and Logging adapters locally for the operations covered by the executed tests.
+- Runtime IAM, durable cloud deployment and concurrent writes still require separate evidence.
+
+## 11. Conclusion
+
+LedgerLock aims to detect unauthorized changes to stored audit records.
+
+Its security depends on the combined use of hash chaining, trusted checkpoints, protected signing operations, backend authorization and reliable verification.
+
+The guided demo additionally demonstrates session isolation, restricted administrative operations and tamper detection using synthetic records.
+
+Local development, Floci verification and the active Render deployment must be assessed separately.
+
+The system must be tested against the identified threats before release.

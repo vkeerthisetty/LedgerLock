@@ -12,7 +12,7 @@ On 28 November 2026, local Floci-GCP 0.13.0 tests verified Firestore write/read 
 
 ## 2. Scope and Method
 
-This assessment covers the Floci integration revision based on parent revision `a0e9cdc`. Testing used Python 3.12.14 on Windows and synthetic actors, resources and event descriptions only.
+The coordinator reviewed application revision `52b2218` with the six documentation files from PR #10 (`807f56a`). The guided demo routes, edit permissions and unsigned reference match the server implementation. See the [architecture diagram](LedgerLock_Architecture_Final.drawio.png), [permission matrix](permission-matrix.md) and [evidence matrix](../evidence/test-matrix.md). Earlier results below retain their original scope.
 
 Assessment activities included:
 
@@ -106,13 +106,13 @@ The local HMAC checkpoint improves the demonstration by detecting a changed chai
 | T05 | Report distinguishes tamper evidence from immutability | PASS | Reporting and claim-boundary requirement |
 | T06 | Controlled unexpected error is safe and logged | PASS | Local application handler and sanitized event |
 | T07 | Source, outputs and local logs inspected for sensitive data | PASS WITH LIMITATIONS | Floci Logging write/read verified; real GCP access and retention not inspected |
-| T08 | Complete automated suite is reproducible | PASS FOR IMPLEMENTED SCOPE | 33 `unittest`, 37 ordinary `pytest`, and 2 opt-in Floci integration tests passed locally |
+| T08 | Complete automated suite is reproducible | PASS FOR IMPLEMENTED SCOPE | 46 pytest passes, three opt-in skips locally. Floci verified separately in Actions run 117. |
 
 Detailed commands, expected results, observations and limitations are indexed in `evidence/test-matrix.md`.
 
 ## 9. Deployment Verification
 
-The Render deployment was observed on 28 November 2026:
+The coordinator rechecked the hosted health endpoint and dashboard. Production health returned HTTP 200 and the HTML included the guided demo and login controls. The response omits the commit ID. The following event and checkpoint observations come from the earlier 28 November 2026 run.
 
 - `/api/health` returned HTTP 200 and `environment=production`.
 - The dashboard displayed `LIVE MODE` and `Evidence coverage T01-T08`.
@@ -171,4 +171,4 @@ The application may be demonstrated locally or on Render using synthetic data. T
 - **Omar:** authorization, data minimisation, error/log review and T04/T06/T07 approval.
 - **Keerthi:** coordination, frontend, integration, evidence index, final report and demonstration.
 
-This report must be revised after active-application integration. Pending work must never be converted to PASS without observed and traceable evidence.
+Remaining coordinator checks include recording the deployed commit from Render Events and completing the timed group rehearsal.
